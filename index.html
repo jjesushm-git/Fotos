@@ -155,6 +155,10 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 .opciones span{display:grid}
 .opciones small{color:var(--sub)}
 #dExportar .nota{padding:0 16px}
+#dExportar .xEtq{padding:0 16px;margin:4px 0 0;font-weight:800}
+.xVista{display:grid;justify-items:center;gap:8px;padding:4px 0 14px}
+.xVista canvas{max-width:calc(100% - 32px);height:auto;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#dExportar{max-height:92vh;overflow:auto}
 #dExportar .msg{padding:0 16px 14px}
 #dConfirmar p{color:var(--sub)}
 
@@ -313,9 +317,20 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 <dialog id="dExportar" class="hoja">
   <div class="cab"><h3>Descargar foto</h3><button class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <p class="nota" id="xTam"></p>
-  <div class="opciones">
+  <div class="opciones" id="xFormatos">
     <label><input type="radio" name="xFmt" value="image/png" checked><span><b>Máxima calidad (PNG)</b><small>Sin pérdida. El archivo pesa más.</small></span></label>
     <label><input type="radio" name="xFmt" value="image/jpeg"><span><b>Para compartir (JPG)</b><small>Calidad muy alta y archivo más ligero.</small></span></label>
+  </div>
+  <p class="etq xEtq">¿Cómo la quieres?</p>
+  <div class="opciones" id="xHojas">
+    <label><input type="radio" name="xHoja" value="foto" checked><span><b>Solo la foto</b><small>Tal cual la editaste.</small></span></label>
+    <label><input type="radio" name="xHoja" value="sprocket"><span><b>Hoja Sprocket 2x3</b><small>Lista para imprimir en tu HP Sprocket (5 × 7.6 cm).</small></span></label>
+    <label data-mosaico><input type="radio" name="xHoja" value="mosSprocket"><span><b>Mosaico en hoja Sprocket</b><small id="xMosS"></small></span></label>
+    <label data-mosaico><input type="radio" name="xHoja" value="mosCarta"><span><b>Mosaico en hoja carta</b><small id="xMosC"></small></span></label>
+  </div>
+  <div class="xVista" id="xVistaCaja" hidden>
+    <canvas id="xVista" width="10" height="10"></canvas>
+    <p class="nota" id="xVistaNota"></p>
   </div>
   <div class="fila">
     <button class="btn" id="xCompartir" hidden>Compartir</button>
@@ -777,7 +792,7 @@ window.pesoDeFuente = function (nombre) {
 // El lienzo del editor: dibuja la foto, los textos y los stickers, y maneja los gestos.
 // Todo se guarda en "píxeles de la foto original", así la descarga sale al tamaño real de la foto.
 (function () {
-  const RATIOS = { orig: null, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5, '3:4': 3 / 4, '16:9': 16 / 9 };
+  const RATIOS = { orig: null, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5, '3:4': 3 / 4, '16:9': 16 / 9, sprocket: 2 / 3, infantil: 2.5 / 3, credencial: 3.5 / 5 };
 
   // ---------- Filtros ----------
   // Cada filtro: lista de funciones CSS (valor a 100%), tinte, viñeta, grano y desvanecido.
@@ -1373,7 +1388,7 @@ window.pesoDeFuente = function (nombre) {
   const COLORES = ['#ffffff', '#000000', '#ff4f6e', '#e63946', '#ffc857', '#ffd23f', '#f77f00', '#2d9d57', '#4cc9f0', '#3a86ff', '#9d4edd', '#ff8fab', '#8d5524', '#c0c0c0'];
   const FORMAS = [['libre', 'Normal'], ['circulo', 'Círculo'], ['cuadrado', 'Cuadrado'], ['redondeado', 'Esquinas redondas'], ['ovalo', 'Óvalo'], ['corazon', 'Corazón'], ['estrella', 'Estrella'], ['rombo', 'Rombo'], ['hexagono', 'Hexágono'], ['triangulo', 'Triángulo']];
   const MARCOS = [['ninguno', 'Sin marco'], ['instantanea', 'Instantánea'], ['blanco', 'Marco ancho'], ['fino', 'Marco fino']];
-  const FORMATOS = [['orig', 'Original'], ['9:16', '9:16 TikTok'], ['1:1', 'Cuadrada'], ['4:5', '4:5 Instagram'], ['3:4', '3:4'], ['16:9', '16:9']];
+  const FORMATOS = [['orig', 'Original'], ['9:16', '9:16 TikTok'], ['1:1', 'Cuadrada'], ['4:5', '4:5 Instagram'], ['3:4', '3:4'], ['16:9', '16:9'], ['sprocket', 'Sprocket 2x3'], ['infantil', 'Infantil 2.5×3 cm'], ['credencial', 'Credencial 3.5×5 cm']];
 
   let trabajo = null;          // {id, nombre, guardado, expira}
   let blobs = new Map();       // ref -> Blob (archivos originales)
@@ -1952,6 +1967,8 @@ window.pesoDeFuente = function (nombre) {
     editor.moverFoto = true;
     c.appendChild(el('p', 'nota ayuda', 'Arrastra la foto con un dedo para moverla. Junta o separa dos dedos para alejarla o acercarla.'));
     c.appendChild(grupo('Tamaño de la foto', chips(FORMATOS, d.formato || 'orig', v => { editor.formato(v); editor.moverFoto = true; pintarPanel(); })));
+    if (d.formato === 'sprocket') c.appendChild(el('p', 'nota', 'Medida exacta del papel de la HP Sprocket (5 × 7.6 cm). Al Descargar puedes elegir "Hoja Sprocket" y ver cómo saldrá.'));
+    if (d.formato === 'infantil' || d.formato === 'credencial') c.appendChild(el('p', 'nota', 'Al Descargar elige "Mosaico" para acomodar varias fotos en una hoja Sprocket o en una hoja carta, con líneas para recortar.'));
     c.appendChild(rango('Acercar', 100, 600, Math.round(editor.acercamiento() * 100), v => editor.acercarFoto(v / 100), '%', 'acercar'));
     c.appendChild(boton('Centrar la foto otra vez', () => { const M = editor.recorteMax(); editor.fijarRecorte(M); editor.cambio(); editor.ajustar(); pintarPanel(); }, 'chico'));
     c.appendChild(grupo('Marco', chips(MARCOS, d.marco || 'ninguno', v => { d.marco = v; d.marcoAuto = false; editor.cambio(); editor.ajustar(); pintarPanel(); })));
@@ -1973,13 +1990,126 @@ window.pesoDeFuente = function (nombre) {
     let puede = false;
     try { puede = !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch (e) { puede = false; }
     $('xCompartir').hidden = !puede;
+    const mos = !!MEDIDAS[doc.formato];
+    for (const l of document.querySelectorAll('#xHojas [data-mosaico]')) l.hidden = !mos;
+    if (mos) { $('xMosS').textContent = textoMosaico(HOJAS.sprocket, doc.formato); $('xMosC').textContent = textoMosaico(HOJAS.carta, doc.formato); }
+    const elegida = doc.formato === 'sprocket' ? 'sprocket' : mos ? 'mosSprocket' : 'foto';
+    document.querySelector(`input[name=xHoja][value=${elegida}]`).checked = true;
+    fotoVista = null;
     abrir($('dExportar'));
+    pintarVista().catch(() => {});
   }
+  // ---------- hojas para imprimir ----------
+  // Medidas en centímetros. La Sprocket usa papel de 2x3 pulgadas e imprime sin bordes;
+  // la orilla puede perder cerca de 1 mm, por eso la vista previa la marca.
+  const HOJAS = {
+    sprocket: { w: 5.08, h: 7.62, ppc: 400 / 2.54, orilla: 0.1, sep: 0, nombre: 'sprocket' },
+    carta: { w: 21.59, h: 27.94, ppc: 300 / 2.54, orilla: 0, margen: 0.6, sep: 0.2, nombre: 'carta' }
+  };
+  const MEDIDAS = { infantil: { w: 2.5, h: 3, n: 'infantil' }, credencial: { w: 3.5, h: 5, n: 'credencial' } };
+  function hojaElegida() { const r = document.querySelector('input[name=xHoja]:checked'); return r ? r.value : 'foto'; }
+  // Cuántas caben y dónde van, probando la foto derecha y acostada.
+  function acomodo(H, M) {
+    const m = H.margen || 0, U = { w: H.w - 2 * m, h: H.h - 2 * m }, g = H.sep;
+    const prueba = (w, h, girada) => {
+      const nc = Math.floor((U.w + g) / (w + g) + 1e-9), nf = Math.floor((U.h + g) / (h + g) + 1e-9);
+      return { nc, nf, w, h, girada, total: nc * nf };
+    };
+    const a = prueba(M.w, M.h, false), b = prueba(M.h, M.w, true);
+    const r = b.total > a.total ? b : a;
+    if (!r.total) return { ...r, celdas: [] };
+    const sx = (U.w - r.nc * r.w) / (r.nc + 1), sy = (U.h - r.nf * r.h) / (r.nf + 1), celdas = [];
+    for (let f = 0; f < r.nf; f++) for (let c = 0; c < r.nc; c++) celdas.push({ x: m + sx + c * (r.w + sx), y: m + sy + f * (r.h + sy) });
+    return { ...r, celdas };
+  }
+  // Pone la imagen llenando el cuadro (recorta lo que sobra, sin deformar) y la gira si hace falta.
+  function ponerImagen(ctx, img, x, y, w, h, girar) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.translate(x + w / 2, y + h / 2);
+    if (girar) ctx.rotate(-Math.PI / 2);
+    const bw = girar ? h : w, bh = girar ? w : h, iw = img.width, ih = img.height;
+    const k = Math.max(bw / iw, bh / ih);
+    ctx.drawImage(img, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
+    ctx.restore();
+  }
+  // Dibuja la hoja completa. esc = píxeles por centímetro.
+  function dibujarHoja(modo, img, esc) {
+    const H = modo === 'mosCarta' ? HOJAS.carta : HOJAS.sprocket;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(H.w * esc); cv.height = Math.round(H.h * esc);
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (modo === 'sprocket') {
+      ponerImagen(ctx, img, 0, 0, cv.width, cv.height, img.width > img.height);
+      return { cv, H, info: null };
+    }
+    const M = MEDIDAS[aExportar.doc.formato], A = acomodo(H, M);
+    // líneas para recortar: de orilla a orilla, quedan visibles solo entre fotos y en los márgenes
+    ctx.strokeStyle = '#9a9a9a'; ctx.lineWidth = Math.max(1, esc * 0.01);
+    const xs = new Set(), ys = new Set();
+    for (const c of A.celdas) { xs.add(c.x); xs.add(c.x + A.w); ys.add(c.y); ys.add(c.y + A.h); }
+    ctx.beginPath();
+    for (const x of xs) { ctx.moveTo(x * esc, 0); ctx.lineTo(x * esc, cv.height); }
+    for (const y of ys) { ctx.moveTo(0, y * esc); ctx.lineTo(cv.width, y * esc); }
+    ctx.stroke();
+    for (const c of A.celdas) ponerImagen(ctx, img, c.x * esc, c.y * esc, A.w * esc, A.h * esc, A.girada);
+    return { cv, H, info: A };
+  }
+  function textoMosaico(H, formato) {
+    const M = MEDIDAS[formato]; if (!M) return '';
+    const A = acomodo(H, M);
+    return A.total ? `Caben ${A.total} fotos ${M.n}${A.girada ? ' (acostadas)' : ''}, con líneas para recortar.` : 'No cabe ninguna en esta hoja.';
+  }
+  let fotoVista = null;
+  async function pintarVista() {
+    const modo = hojaElegida(), caja = $('xVistaCaja');
+    caja.hidden = modo === 'foto';
+    $('xFormatos').hidden = modo !== 'foto'; // las hojas para imprimir salen en JPG de alta calidad
+    if (modo === 'foto' || !aExportar) return;
+    if (!fotoVista) {
+      const url = await EF.miniatura(aExportar.doc, aExportar.medios, 900);
+      fotoVista = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
+    }
+    const H = modo === 'mosCarta' ? HOJAS.carta : HOJAS.sprocket;
+    const altoVista = modo === 'mosCarta' ? 340 : 300, esc = altoVista / H.h;
+    const { cv } = dibujarHoja(modo, fotoVista, esc);
+    const v = $('xVista'), ctx = v.getContext('2d');
+    v.width = cv.width; v.height = cv.height;
+    ctx.drawImage(cv, 0, 0);
+    if (H.orilla) {
+      // la orilla que la Sprocket puede cortar
+      const o = H.orilla * esc;
+      ctx.fillStyle = 'rgba(229,56,59,.38)';
+      ctx.fillRect(0, 0, v.width, o); ctx.fillRect(0, v.height - o, v.width, o);
+      ctx.fillRect(0, o, o, v.height - 2 * o); ctx.fillRect(v.width - o, o, o, v.height - 2 * o);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = '#e5383b'; ctx.lineWidth = 1;
+      ctx.strokeRect(o + .5, o + .5, v.width - 2 * o - 1, v.height - 2 * o - 1); ctx.setLineDash([]);
+    }
+    let nota = '';
+    if (modo === 'sprocket') {
+      const D = EF.rectDoc(aExportar.doc), r = Math.min(D.w, D.h) / Math.max(D.w, D.h);
+      nota = 'Así saldrá en tu Sprocket. Imprime sin bordes blancos; la orilla roja (cerca de 1 mm) puede quedar cortada, así que no pongas letras pegadas a la orilla.';
+      if (Math.abs(r - 2 / 3) > .02) nota += ' Tu foto no tiene la medida 2x3, así que se recorta un poco para llenar el papel. Para elegir qué parte queda, usa "Sprocket 2x3" en Ajustar.';
+    } else if (modo === 'mosSprocket') {
+      nota = textoMosaico(HOJAS.sprocket, aExportar.doc.formato) + ' La orilla roja (cerca de 1 mm) puede quedar cortada por la impresora; lo blanco entre fotos es lo que recortas.';
+    } else {
+      nota = textoMosaico(HOJAS.carta, aExportar.doc.formato) + ' Imprímela en tamaño carta al 100 % (sin "ajustar a la página") para que salgan a la medida exacta.';
+    }
+    $('xVistaNota').textContent = nota;
+  }
+  for (const r of document.querySelectorAll('input[name=xHoja]')) r.addEventListener('change', () => { pintarVista().catch(() => {}); });
+
   async function crearArchivo() {
-    const tipo = document.querySelector('input[name=xFmt]:checked').value;
-    $('xMsg').textContent = 'Preparando tu foto…';
+    const tipo = document.querySelector('input[name=xFmt]:checked').value, modo = hojaElegida();
+    $('xMsg').textContent = modo === 'foto' ? 'Preparando tu foto…' : 'Preparando tu hoja para imprimir…';
     const blob = await EF.exportar(aExportar.doc, aExportar.medios, tipo, .95);
-    return new File([blob], nombreArchivo(aExportar.nombre, tipo), { type: tipo });
+    if (modo === 'foto') return new File([blob], nombreArchivo(aExportar.nombre, tipo), { type: tipo });
+    const img = await new Promise((ok, mal) => { const u = URL.createObjectURL(blob), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = mal; i.src = u; });
+    const H = modo === 'mosCarta' ? HOJAS.carta : HOJAS.sprocket;
+    const { cv } = dibujarHoja(modo, img, H.ppc);
+    const hoja = await new Promise((ok, mal) => cv.toBlob(b => b ? ok(b) : mal(new Error('No se pudo crear la hoja')), 'image/jpeg', .95));
+    const sufijo = modo === 'sprocket' ? ' sprocket' : modo === 'mosSprocket' ? ' mosaico sprocket' : ' mosaico carta';
+    return new File([hoja], nombreArchivo((aExportar.nombre || 'foto') + sufijo, 'image/jpeg'), { type: 'image/jpeg' });
   }
   $('xBajar').addEventListener('click', async () => {
     try {
