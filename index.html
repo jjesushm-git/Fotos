@@ -903,6 +903,16 @@ window.pesoDeFuente = function (nombre) {
     if (d.marco === 'fino') return { l: base * .02, t: base * .02, r: base * .02, b: base * .02 };
     return { l: 0, t: 0, r: 0, b: 0 };
   }
+  // En los tamaños para imprimir, el marco se suma por fuera: foto + marco = medida exacta del papel.
+  const IMPRESOS = { sprocket: 1, infantil: 1, credencial: 1 };
+  function ratioFormato(d, id) {
+    const meta = RATIOS[id];
+    if (!meta || !IMPRESOS[id] || !d.marco || d.marco === 'ninguno') return meta;
+    const total = r => { const m = margenes({ marco: d.marco, recorte: { w: r, h: 1 } }); return (r + m.l + m.r) / (1 + m.t + m.b); };
+    let a = 0.05, b = 20;
+    for (let i = 0; i < 60; i++) { const mid = (a + b) / 2; if (total(mid) < meta) a = mid; else b = mid; }
+    return (a + b) / 2;
+  }
   function rectDoc(d) {
     const c = d.recorte, m = margenes(d);
     return { x: c.x - m.l, y: c.y - m.t, w: c.w + m.l + m.r, h: c.h + m.t + m.b };
@@ -1326,8 +1336,18 @@ window.pesoDeFuente = function (nombre) {
 
     // ---- Formato, filtro y marco ----
     formato(id) {
-      this.doc.formato = id; this.doc.recorte = recorteCentrado(this.doc, RATIOS[id]);
+      this.doc.formato = id; this.doc.recorte = recorteCentrado(this.doc, ratioFormato(this.doc, id));
       this.ajustar(); this.cambio();
+    }
+    // Si cambia el marco en un tamaño para imprimir, rehace la proporción sin mover la foto de lugar.
+    encajarFormato() {
+      const d = this.doc; if (!d || !IMPRESOS[d.formato]) return;
+      const r = ratioFormato(d, d.formato), c = d.recorte, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+      let h = c.h, w = h * r;
+      if (w > d.w) { w = d.w; h = w / r; }
+      if (h > d.h) { h = d.h; w = h * r; }
+      const x = Math.min(d.w - w, Math.max(0, cx - w / 2)), y = Math.min(d.h - h, Math.max(0, cy - h / 2));
+      d.recorte = { x, y, w, h };
     }
 
     // ---- Acomodar la foto dentro del recorte ----
@@ -1375,7 +1395,7 @@ window.pesoDeFuente = function (nombre) {
     return Math.abs(g - m) < 4 ? m * Math.PI / 180 : r;
   }
 
-  window.EditorFotos = { Editor, FILTROS, RATIOS, exportar, miniatura, recorteCentrado, rectDoc, cadenaFiltro, dibujarFoto, cargarFuentes };
+  window.EditorFotos = { Editor, FILTROS, RATIOS, ratioFormato, exportar, miniatura, recorteCentrado, rectDoc, cadenaFiltro, dibujarFoto, cargarFuentes };
 })();
 
 </script>
@@ -1948,15 +1968,15 @@ window.pesoDeFuente = function (nombre) {
       b.onclick = () => {
         d.filtro = id; d.intensidad = 100;
         if (EF.FILTROS[id].marco) {
-          if (!d.marco || d.marco === 'ninguno') { d.marco = 'instantanea'; d.marcoAuto = true; avisar('Le puse marco blanco de foto instantánea. Lo puedes quitar abajo, en Marco.', 3500); }
-        } else if (d.marcoAuto && d.marco === 'instantanea') { d.marco = 'ninguno'; d.marcoAuto = false; }
+          if (!d.marco || d.marco === 'ninguno') { d.marco = 'instantanea'; d.marcoAuto = true; editor.encajarFormato(); avisar('Le puse marco blanco de foto instantánea. Lo puedes quitar abajo, en Marco.', 3500); }
+        } else if (d.marcoAuto && d.marco === 'instantanea') { d.marco = 'ninguno'; d.marcoAuto = false; editor.encajarFormato(); }
         editor.cambio(); editor.ajustar(); pintarPanel();
       };
       fila.appendChild(b);
     }
     c.appendChild(fila);
     if (d.filtro !== 'ninguno') c.appendChild(rango('Intensidad', 0, 100, d.intensidad ?? 100, v => (d.intensidad = v), '%'));
-    c.appendChild(grupo('Marco', chips(MARCOS, d.marco || 'ninguno', v => { d.marco = v; d.marcoAuto = false; editor.cambio(); editor.ajustar(); pintarPanel(); })));
+    c.appendChild(grupo('Marco', chips(MARCOS, d.marco || 'ninguno', v => { d.marco = v; d.marcoAuto = false; editor.encajarFormato(); editor.cambio(); editor.ajustar(); pintarPanel(); })));
     panel.appendChild(c);
   }
 
@@ -1971,7 +1991,7 @@ window.pesoDeFuente = function (nombre) {
     if (d.formato === 'infantil' || d.formato === 'credencial') c.appendChild(el('p', 'nota', 'Al Descargar elige "Mosaico" para acomodar varias fotos en una hoja Sprocket o en una hoja carta, con líneas para recortar.'));
     c.appendChild(rango('Acercar', 100, 600, Math.round(editor.acercamiento() * 100), v => editor.acercarFoto(v / 100), '%', 'acercar'));
     c.appendChild(boton('Centrar la foto otra vez', () => { const M = editor.recorteMax(); editor.fijarRecorte(M); editor.cambio(); editor.ajustar(); pintarPanel(); }, 'chico'));
-    c.appendChild(grupo('Marco', chips(MARCOS, d.marco || 'ninguno', v => { d.marco = v; d.marcoAuto = false; editor.cambio(); editor.ajustar(); pintarPanel(); })));
+    c.appendChild(grupo('Marco', chips(MARCOS, d.marco || 'ninguno', v => { d.marco = v; d.marcoAuto = false; editor.encajarFormato(); editor.cambio(); editor.ajustar(); pintarPanel(); })));
     if (d.marco && d.marco !== 'ninguno') c.appendChild(grupo('Color del marco', colores(d.marcoColor, (v, vivo) => { d.marcoColor = v; editor.pintar(); if (!vivo) { editor.cambio(); pintarPanel(); } })));
     panel.appendChild(c);
   }
@@ -2040,7 +2060,15 @@ window.pesoDeFuente = function (nombre) {
     const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
     if (modo === 'sprocket') {
-      ponerImagen(ctx, img, 0, 0, cv.width, cv.height, img.width > img.height);
+      const d = aExportar.doc;
+      if (d.marco && d.marco !== 'ninguno') {
+        // El color del marco llena la hoja y la foto con marco entra completa, un poco adentro de la orilla.
+        ctx.fillStyle = d.marcoColor || '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        const o = (H.orilla + 0.05) * esc, bw = cv.width - 2 * o, bh = cv.height - 2 * o;
+        const girar = img.width > img.height, iw = girar ? img.height : img.width, ih = girar ? img.width : img.height;
+        const k = Math.min(bw / iw, bh / ih), w = iw * k, h = ih * k;
+        ponerImagen(ctx, img, (cv.width - w) / 2, (cv.height - h) / 2, w, h, girar);
+      } else ponerImagen(ctx, img, 0, 0, cv.width, cv.height, img.width > img.height);
       return { cv, H, info: null };
     }
     const M = MEDIDAS[aExportar.doc.formato], A = acomodo(H, M);
@@ -2089,6 +2117,7 @@ window.pesoDeFuente = function (nombre) {
     if (modo === 'sprocket') {
       const D = EF.rectDoc(aExportar.doc), r = Math.min(D.w, D.h) / Math.max(D.w, D.h);
       nota = 'Así saldrá en tu Sprocket. Imprime sin bordes blancos; la orilla roja (cerca de 1 mm) puede quedar cortada, así que no pongas letras pegadas a la orilla.';
+      if (aExportar.doc.marco && aExportar.doc.marco !== 'ninguno') nota = 'Así saldrá en tu Sprocket. El marco queda completo: lo acomodé un poquito adentro de la orilla roja, que es la que la impresora puede cortar.';
       if (Math.abs(r - 2 / 3) > .02) nota += ' Tu foto no tiene la medida 2x3, así que se recorta un poco para llenar el papel. Para elegir qué parte queda, usa "Sprocket 2x3" en Ajustar.';
     } else if (modo === 'mosSprocket') {
       nota = textoMosaico(HOJAS.sprocket, aExportar.doc.formato) + ' La orilla roja (cerca de 1 mm) puede quedar cortada por la impresora; lo blanco entre fotos es lo que recortas.';
