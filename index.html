@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141118">
+<title>Editor de fotos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Mountains+of+Christmas:wght@700&family=Great+Vibes&family=Creepster&family=TikTok+Sans:wght@800&display=swap">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<!-- Entrar -->
+<section id="vEntrar" class="vista" hidden>
+  <div class="entrar">
+    <h1>Editor de fotos</h1>
+    <p class="sub">Entra con tu correo para ver tus trabajos en tu celular y en tu PC.</p>
+    <form id="fEntrar">
+      <label>Correo<input id="eCorreo" type="email" autocomplete="email" required></label>
+      <label>Contraseña<input id="eClave" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="btn prim" type="submit" id="bEntrar">Entrar</button>
+      <button class="btn" type="button" id="bCrear">Crear mi cuenta</button>
+      <button class="link" type="button" id="bOlvide">Olvidé mi contraseña</button>
+      <p id="eMsg" class="msg" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<!-- Nueva contraseña -->
+<section id="vClave" class="vista" hidden>
+  <div class="entrar">
+    <h1>Nueva contraseña</h1>
+    <form id="fClave">
+      <label>Escribe tu nueva contraseña<input id="cNueva" type="password" autocomplete="new-password" minlength="6" required></label>
+      <button class="btn prim" type="submit">Guardar contraseña</button>
+      <p id="cMsg" class="msg" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<!-- Inicio -->
+<section id="vInicio" class="vista" hidden>
+  <header class="barra">
+    <h1>Editor de fotos</h1>
+    <button class="btn chico" id="bSalir" hidden>Salir</button>
+  </header>
+  <main class="inicio">
+    <label class="nueva">
+      <input type="file" id="fFoto" accept="image/*" hidden>
+      <div class="tarjeta" aria-hidden="true">
+        <span class="m1">Feliz Navidad</span>
+        <span class="m2">Te quiero</span>
+        <span class="m3">¡Boo!</span>
+        <span class="m4">POV:</span>
+      </div>
+      <span class="btn prim grande">Nueva foto</span>
+      <span class="nota">Elige una foto de tu galería y ponle texto, stickers y filtros.</span>
+    </label>
+    <h2>Mis trabajos</h2>
+    <p class="nota" id="nAlmacen"></p>
+    <div id="lista" class="lista"></div>
+  </main>
+</section>
+
+<!-- Editor -->
+<section id="vEditor" class="vista editor" hidden>
+  <header class="barra ed">
+    <button class="ico" id="bAtras" aria-label="Volver a mis trabajos"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="nombre" id="bNombre" aria-label="Cambiar nombre"></button>
+    <button class="ico" id="bDeshacer" aria-label="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 7H4V2"/><path d="M4 7a9 9 0 1 1-1 6"/></svg></button>
+    <button class="ico" id="bRehacer" aria-label="Rehacer"><svg viewBox="0 0 24 24"><path d="M15 7h5V2"/><path d="M20 7a9 9 0 1 0 1 6"/></svg></button>
+    <button class="btn chico" id="bGuardar" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/></svg><span>Guardar</span></button>
+    <button class="btn chico prim" id="bDescargar"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Descargar</span></button>
+  </header>
+  <div class="escenario" id="escenario">
+    <canvas id="lienzo"></canvas>
+    <div class="zoom">
+      <button class="ico" id="zMenos" aria-label="Alejar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <span id="zNum">100%</span>
+      <button class="ico" id="zMas" aria-label="Acercar"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button class="ico" id="zAjustar" aria-label="Ajustar a la pantalla"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <p class="estado" id="estado"></p>
+  </div>
+  <div class="panel" id="panel"></div>
+  <nav class="herr" id="herr">
+    <button data-h="texto"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto</button>
+    <button data-h="stickers"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-6a3 3 0 0 1-3-3Z"/><path d="M15 3.5 20.5 9"/></svg>Stickers</button>
+    <button data-h="imagen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>Imagen</button>
+    <button data-h="filtros"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/></svg>Filtros</button>
+    <button data-h="ajustar"><svg viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg>Ajustar</button>
+  </nav>
+  <input type="file" id="fImagen" accept="image/*" hidden>
+</section>
+
+<!-- Ventanas -->
+<div class="velo" id="velo" hidden></div>
+
+<dialog id="dTexto" class="hoja">
+  <form method="dialog" id="fTexto">
+    <h3>Escribe tu texto</h3>
+    <textarea id="tTexto" rows="3" placeholder="Escribe aquí"></textarea>
+    <div class="fila">
+      <button class="btn" value="cancelar" type="button" id="tCancelar">Cancelar</button>
+      <button class="btn prim" value="ok" id="tListo">Listo</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dFuentes" class="hoja alta">
+  <div class="cab"><h3>Elige la letra</h3><button class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="chips" id="fCats"></div>
+  <div class="lfuentes" id="fLista"></div>
+</dialog>
+
+<dialog id="dStickers" class="hoja alta">
+  <div class="cab"><h3>Stickers</h3><button class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="chips" id="sCats"></div>
+  <div class="rejilla" id="sLista"></div>
+</dialog>
+
+<dialog id="dExportar" class="hoja">
+  <div class="cab"><h3>Descargar foto</h3><button class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="nota" id="xTam"></p>
+  <div class="opciones">
+    <label><input type="radio" name="xFmt" value="image/png" checked><span><b>Máxima calidad (PNG)</b><small>Sin pérdida. El archivo pesa más.</small></span></label>
+    <label><input type="radio" name="xFmt" value="image/jpeg"><span><b>Para compartir (JPG)</b><small>Calidad muy alta y archivo más ligero.</small></span></label>
+  </div>
+  <div class="fila">
+    <button class="btn" id="xCompartir" hidden>Compartir</button>
+    <button class="btn prim" id="xBajar">Descargar</button>
+  </div>
+  <p class="msg" id="xMsg" role="status"></p>
+</dialog>
+
+<dialog id="dConfirmar" class="hoja">
+  <h3 id="cTitulo"></h3>
+  <p id="cTexto"></p>
+  <div class="fila">
+    <button class="btn" id="cNo">Cancelar</button>
+    <button class="btn peligro" id="cSi">Sí</button>
+  </div>
+</dialog>
+
+<dialog id="dNombre" class="hoja">
+  <form method="dialog">
+    <h3>Nombre del trabajo</h3>
+    <input id="nNombre" maxlength="60">
+    <div class="fila"><button class="btn" value="no" type="button" id="nCancelar">Cancelar</button><button class="btn prim" value="ok">Listo</button></div>
+  </form>
+</dialog>
+
+<div class="aviso" id="aviso" role="status" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/fuentes.js"></script>
+<script src="js/stickers.js"></script>
+<script src="js/almacen.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
