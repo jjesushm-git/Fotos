@@ -157,6 +157,20 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 .cargando{position:fixed;inset:0;display:grid;place-items:center;background:rgba(20,17,24,.7);z-index:40;font-weight:800}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.color{transition:transform .1s}.btn:active,.chip:active{transform:scale(.96)}}
 
+/* Ajustes y cuentas */
+#bAjustes svg{width:20px;height:20px}
+@media(max-width:420px){#bAjustes span{display:none}#bAjustes{width:42px;padding:0}}
+.ajustes{padding:8px 16px 40px;max-width:720px;margin:0 auto;display:grid;gap:10px}
+.ajustes h2{font-size:18px;margin-top:10px}
+.cuentas{display:grid;gap:10px}
+.cuenta{background:var(--p1);border:1px solid var(--p3);border-radius:var(--radio);padding:12px;display:grid;gap:10px}
+.cuenta .correo{font-weight:800;overflow-wrap:anywhere}
+.cuenta .datos{color:var(--sub);font-size:13px}
+.cuenta .rol{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--p3);margin-left:6px;vertical-align:middle}
+.cuenta .rol.admin{background:var(--oro);color:#1a1a1a}
+.cuenta .roles{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cuenta .acciones{display:flex;gap:8px;flex-wrap:wrap}
+
 </style>
 </head>
 <body>
@@ -193,6 +207,7 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 <section id="vInicio" class="vista" hidden>
   <header class="barra">
     <h1>Editor de fotos</h1>
+    <button class="btn chico" id="bAjustes" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Ajustes</span></button>
     <button class="btn chico" id="bSalir" hidden>Salir</button>
   </header>
   <main class="inicio">
@@ -210,6 +225,21 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
     <h2>Mis trabajos</h2>
     <p class="nota" id="nAlmacen"></p>
     <div id="lista" class="lista"></div>
+  </main>
+</section>
+
+<!-- Ajustes -->
+<section id="vAjustes" class="vista" hidden>
+  <header class="barra">
+    <button class="ico" id="aAtras" aria-label="Volver a mis trabajos"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1>Ajustes</h1>
+  </header>
+  <main class="ajustes">
+    <h2>Mi cuenta</h2>
+    <div class="cuenta yo" id="aYo"></div>
+    <h2 id="aTitCuentas" hidden>Cuentas</h2>
+    <p class="nota" id="aNota"></p>
+    <div class="cuentas" id="aCuentas"></div>
   </main>
 </section>
 
@@ -298,6 +328,16 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
     <h3>Nombre del trabajo</h3>
     <input id="nNombre" maxlength="60">
     <div class="fila"><button class="btn" value="no" type="button" id="nCancelar">Cancelar</button><button class="btn prim" value="ok">Listo</button></div>
+  </form>
+</dialog>
+
+<dialog id="dCuenta" class="hoja">
+  <form method="dialog" id="fCuenta">
+    <h3 id="kTitulo"></h3>
+    <p class="nota" id="kSub"></p>
+    <input id="kValor" required>
+    <p class="msg" id="kMsg" role="status"></p>
+    <div class="fila"><button class="btn" type="button" id="kCancelar">Cancelar</button><button class="btn prim" type="submit" id="kOk">Guardar</button></div>
   </form>
 </dialog>
 
@@ -620,6 +660,16 @@ window.pesoDeFuente = function (nombre) {
       async nuevaClave(pass) { const { error } = await sb.auth.updateUser({ password: pass }); err(error); },
       alCambiarSesion(fn) { sb.auth.onAuthStateChange((ev, s) => { uid = s ? s.user.id : null; fn(ev, s); }); },
       async salir() { await sb.auth.signOut(); uid = null; },
+      async cuentas(accion, datos) {
+        const { data, error } = await sb.functions.invoke('cuentas', { body: { accion, ...(datos || {}) } });
+        if (error) {
+          let m = error.message;
+          try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) { /* sin detalle */ }
+          const er = new Error(m); er.bonito = /[áéíóúñ]|^(Solo|Tiene|Escribe|Cuenta|Rol|La contraseña)/.test(m); throw er;
+        }
+        if (data && data.error) throw new Error(data.error);
+        return data;
+      },
       async listar() {
         const { data, error } = await sb.from('trabajos')
           .select('id,nombre,guardado,expira,actualizado,miniatura').order('actualizado', { ascending: false });
@@ -1250,6 +1300,8 @@ window.pesoDeFuente = function (nombre) {
   }
   function errorBonito(e) {
     const m = String(e && e.message || e);
+    if (e && e.bonito) return m;
+    if (/already been registered|email_exists|already registered.*email/i.test(m) && !/signup/i.test(m)) return 'Ese correo ya lo usa otra cuenta.';
     if (/Invalid login/i.test(m)) return 'El correo o la contraseña no coinciden.';
     if (/not confirmed/i.test(m)) return 'Falta confirmar tu correo: abre el mensaje que te mandamos y toca el enlace.';
     if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta. Toca Entrar.';
@@ -1266,6 +1318,7 @@ window.pesoDeFuente = function (nombre) {
       ? 'Se guardan en tu cuenta, así los ves en tu celular y en tu PC. Los que no marques con Guardar se borran solos 72 horas después del último cambio.'
       : 'Se guardan solo en este navegador. Los que no marques con Guardar se borran solos 72 horas después del último cambio.';
     $('bSalir').hidden = almacen.modo !== 'nube';
+    $('bAjustes').hidden = almacen.modo !== 'nube';
     almacen.alCambiarSesion((ev) => {
       if (ev === 'PASSWORD_RECOVERY') vista('vClave');
       if (ev === 'SIGNED_OUT') vista('vEntrar');
@@ -1304,6 +1357,82 @@ window.pesoDeFuente = function (nombre) {
     try { await almacen.nuevaClave($('cNueva').value); history.replaceState(null, '', location.pathname); avisar('Contraseña guardada'); mostrarInicio(); }
     catch (er) { $('cMsg').textContent = errorBonito(er); }
   });
+  // ---------- ajustes y cuentas ----------
+  let miCuenta = null;
+  const fecha = (f) => f ? new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : 'nunca';
+  function etiquetaRol(r) { const s = el('span', 'rol' + (r === 'admin' ? ' admin' : ''), r === 'admin' ? 'Admin' : 'Usuario'); return s; }
+  function pedirValor({ titulo, sub, tipo, valor, auto }) {
+    return new Promise((ok) => {
+      const d = $('dCuenta'), i = $('kValor');
+      $('kTitulo').textContent = titulo; $('kSub').textContent = sub || ''; $('kMsg').textContent = '';
+      i.type = tipo; i.value = valor || ''; i.autocomplete = auto || 'off'; i.minLength = tipo === 'password' ? 6 : 0;
+      let listo = false;
+      $('fCuenta').onsubmit = (e) => { e.preventDefault(); if (!i.reportValidity()) return; listo = true; const v = i.value.trim(); d.close(); ok(v); };
+      $('kCancelar').onclick = () => d.close();
+      d.onclose = () => { i.value = ''; if (!listo) ok(null); };
+      abrir(d); setTimeout(() => i.focus(), 50);
+    });
+  }
+  async function abrirAjustes() {
+    vista('vAjustes');
+    $('aYo').textContent = 'Cargando…'; $('aCuentas').textContent = ''; $('aNota').textContent = ''; $('aTitCuentas').hidden = true;
+    try { miCuenta = await almacen.cuentas('yo'); }
+    catch (e) { $('aYo').textContent = errorBonito(e); return; }
+    pintarYo();
+    if (miCuenta.rol === 'admin') { $('aTitCuentas').hidden = false; await pintarCuentas(); }
+    else $('aNota').textContent = 'Tu cuenta es de usuario. Solo un administrador puede ver y cambiar las cuentas.';
+  }
+  function pintarYo() {
+    const c = $('aYo'); c.textContent = '';
+    const t = el('div', 'correo', miCuenta.email || ''); t.appendChild(etiquetaRol(miCuenta.rol));
+    c.append(t, el('div', 'datos', miCuenta.rol === 'admin' ? 'Eres administrador: puedes cambiar el rol, el correo y la contraseña de las cuentas.' : 'Puedes usar el editor y guardar tus trabajos.'));
+  }
+  async function pintarCuentas() {
+    const caja = $('aCuentas'); caja.textContent = 'Cargando cuentas…';
+    let r; try { r = await almacen.cuentas('listar'); } catch (e) { caja.textContent = errorBonito(e); return; }
+    caja.textContent = '';
+    $('aNota').textContent = r.cuentas.length === 1 ? 'Por ahora solo está tu cuenta. Cuando alguien más cree la suya, aparece aquí como Usuario.' : '';
+    for (const u of r.cuentas) {
+      const card = el('div', 'cuenta');
+      const t = el('div', 'correo', u.email || '(sin correo)'); t.appendChild(etiquetaRol(u.rol));
+      const datos = el('div', 'datos', `Creada: ${fecha(u.creado)} · Última entrada: ${fecha(u.ultimo)}${u.confirmado ? '' : ' · Falta confirmar el correo'}${u.id === miCuenta.id ? ' · Eres tú' : ''}`);
+      const roles = el('div', 'roles'); roles.appendChild(el('span', 'datos', 'Rol:'));
+      for (const [v, n] of [['admin', 'Admin'], ['usuario', 'Usuario']]) {
+        const b = el('button', 'chip' + (u.rol === v ? ' on' : ''), n);
+        b.onclick = async () => {
+          if (u.rol === v) return;
+          const yoMismo = u.id === miCuenta.id && v === 'usuario';
+          if (yoMismo && !(await preguntar('¿Quitarte el rol de admin?', 'Ya no podrás cambiar las cuentas, a menos que otro admin te lo regrese.', 'Quitar'))) return;
+          try { await almacen.cuentas('rol', { id: u.id, rol: v }); avisar(`Listo: ${u.email} ahora es ${n}.`); }
+          catch (e) { avisar(errorBonito(e), 4000); }
+          if (yoMismo) return abrirAjustes();
+          pintarCuentas();
+        };
+        roles.appendChild(b);
+      }
+      const acc = el('div', 'acciones');
+      const bC = el('button', 'btn chico', 'Cambiar correo');
+      bC.onclick = async () => {
+        const v = await pedirValor({ titulo: 'Cambiar correo', sub: `Cuenta: ${u.email}. El nuevo correo queda listo para entrar, sin confirmar.`, tipo: 'email', valor: u.email, auto: 'off' });
+        if (!v || v === u.email) return;
+        try { await almacen.cuentas('correo', { id: u.id, email: v }); avisar('Correo cambiado.'); if (u.id === miCuenta.id) return abrirAjustes(); pintarCuentas(); }
+        catch (e) { avisar(errorBonito(e), 4000); }
+      };
+      const bK = el('button', 'btn chico', 'Cambiar contraseña');
+      bK.onclick = async () => {
+        const v = await pedirValor({ titulo: 'Nueva contraseña', sub: `Cuenta: ${u.email}. Mínimo 6 letras o números. Avísale a esa persona su nueva contraseña.`, tipo: 'password', auto: 'new-password' });
+        if (!v) return;
+        try { await almacen.cuentas('clave', { id: u.id, clave: v }); avisar('Contraseña cambiada.'); }
+        catch (e) { avisar(errorBonito(e), 4000); }
+      };
+      acc.append(bC, bK);
+      card.append(t, datos, roles, acc);
+      caja.appendChild(card);
+    }
+  }
+  $('bAjustes').addEventListener('click', abrirAjustes);
+  $('aAtras').addEventListener('click', () => mostrarInicio());
+
   $('bSalir').addEventListener('click', async () => { if (await preguntar('¿Salir de tu cuenta?', 'Tus trabajos siguen guardados en tu cuenta.', 'Salir')) { await almacen.salir(); vista('vEntrar'); } });
 
   // ---------- inicio ----------
