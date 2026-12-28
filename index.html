@@ -171,6 +171,10 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 .cuenta .roles{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cuenta .acciones{display:flex;gap:8px;flex-wrap:wrap}
 
+.nota.ayuda{padding:0 12px 4px;color:var(--oro)}
+.panel.plegado{height:0;border-top:0;overflow:hidden}
+#zAyuda.on{color:var(--oro)}
+
 </style>
 </head>
 <body>
@@ -259,6 +263,7 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
       <button class="ico" id="zMenos" aria-label="Alejar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <span id="zNum">100%</span>
       <button class="ico" id="zMas" aria-label="Acercar"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button class="ico" id="zAyuda" aria-label="Ayuda"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"/></svg></button>
       <button class="ico" id="zAjustar" aria-label="Ajustar a la pantalla"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     <p class="estado" id="estado"></p>
@@ -1114,7 +1119,9 @@ window.pesoDeFuente = function (nombre) {
         const [a, b] = [...this.punteros.values()];
         const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         const base = { d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), m0: m };
-        if (this.sel && !this.moverFoto) {
+        if (this.moverFoto) {
+          this.gesto = { tipo: 'pellizcoFoto', ...base, c0: { ...this.doc.recorte }, s0: this.escala() };
+        } else if (this.sel && !this.moverFoto) {
           const L = this.sel;
           this.gesto = { tipo: 'pellizcoCapa', L, ...base, e0: L.escala || 1, r0: L.rot || 0, x0: L.x, y0: L.y };
         } else {
@@ -1135,13 +1142,19 @@ window.pesoDeFuente = function (nombre) {
       } else if (g.tipo === 'pan') {
         this.vista.px = g.px0 + p.x - g.p0.x; this.vista.py = g.py0 + p.y - g.p0.y;
       } else if (g.tipo === 'foto') {
-        const d = this.doc, c = d.recorte;
-        c.x = Math.min(d.w - c.w, Math.max(0, g.c0.x - (p.x - g.p0.x) / s));
-        c.y = Math.min(d.h - c.h, Math.max(0, g.c0.y - (p.y - g.p0.y) / s));
+        const c = this.doc.recorte;
+        this.fijarRecorte({ x: g.c0.x - (p.x - g.p0.x) / s, y: g.c0.y - (p.y - g.p0.y) / s, w: c.w, h: c.h });
         // la vista sigue al recorte, así parece que la foto se desliza dentro del marco
       } else if (g.tipo === 'transformar') {
         const L = this.sel, d = Math.hypot(p.x - g.c.x, p.y - g.c.y), a = Math.atan2(p.y - g.c.y, p.x - g.c.x);
         L.escala = Math.max(.03, g.e0 * d / Math.max(1, g.d0)); L.rot = imantar(g.r0 + a - g.a0);
+      } else if (this.punteros.size >= 2 && g.tipo === 'pellizcoFoto') {
+        const [a, b] = [...this.punteros.values()];
+        const dd = Math.hypot(b.x - a.x, b.y - a.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const M = this.recorteMax(), ratio = g.c0.w / g.c0.h;
+        const w = Math.min(M.w, Math.max(M.w / 8, g.c0.w * Math.max(1, g.d0) / Math.max(1, dd))), h = w / ratio;
+        const cx = g.c0.x + g.c0.w / 2 - (m.x - g.m0.x) / g.s0, cy = g.c0.y + g.c0.h / 2 - (m.y - g.m0.y) / g.s0;
+        this.fijarRecorte({ x: cx - w / 2, y: cy - h / 2, w, h });
       } else if (this.punteros.size >= 2 && (g.tipo === 'pellizcoCapa' || g.tipo === 'pellizcoVista')) {
         const [a, b] = [...this.punteros.values()];
         const d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -1165,11 +1178,11 @@ window.pesoDeFuente = function (nombre) {
       const g = this.gesto;
       if (this.punteros.size === 0) {
         if (g && g.tipo === 'borrar' && !this.movido) this.borrarSel();
-        else if (g && this.movido && ['mover', 'transformar', 'pellizcoCapa', 'foto'].includes(g.tipo)) this.cambio();
+        else if (g && this.movido && ['mover', 'transformar', 'pellizcoCapa', 'foto', 'pellizcoFoto'].includes(g.tipo)) this.cambio();
         this.gesto = null;
       } else if (this.punteros.size === 1) {
         // al soltar un dedo, se termina el pellizco y se guarda el cambio
-        if (g && g.tipo === 'pellizcoCapa') this.cambio();
+        if (g && (g.tipo === 'pellizcoCapa' || g.tipo === 'pellizcoFoto')) this.cambio();
         this.gesto = null;
       }
     }
@@ -1209,6 +1222,24 @@ window.pesoDeFuente = function (nombre) {
     formato(id) {
       this.doc.formato = id; this.doc.recorte = recorteCentrado(this.doc, RATIOS[id]);
       this.ajustar(); this.cambio();
+    }
+
+    // ---- Acomodar la foto dentro del recorte ----
+    // El recorte más grande posible con la proporción actual.
+    recorteMax() { const c = this.doc.recorte; return recorteCentrado(this.doc, c.w / c.h); }
+    // Cambia el recorte sin salirse de la foto; textos y stickers se quedan en su lugar dentro del cuadro.
+    fijarRecorte(n) {
+      const d = this.doc, c = d.recorte, M = this.recorteMax();
+      const w = Math.min(n.w, M.w), h = Math.min(n.h, M.h);
+      const x = Math.min(d.w - w, Math.max(0, n.x)), y = Math.min(d.h - h, Math.max(0, n.y));
+      const k = w / c.w;
+      for (const L of d.capas) { L.x = x + (L.x - c.x) * k; L.y = y + (L.y - c.y) * k; L.escala = (L.escala || 1) * k; }
+      d.recorte = { x, y, w, h };
+    }
+    acercamiento() { return this.recorteMax().w / this.doc.recorte.w; }
+    acercarFoto(z) {
+      const c = this.doc.recorte, M = this.recorteMax(), w = M.w / Math.max(1, z), h = w * c.h / c.w;
+      this.fijarRecorte({ x: c.x + c.w / 2 - w / 2, y: c.y + c.h / 2 - h / 2, w, h });
     }
 
     // ---- Deshacer / rehacer ----
@@ -1582,7 +1613,8 @@ window.pesoDeFuente = function (nombre) {
     if (h === 'imagen') { $('fImagen').click(); return; }
     editor.seleccionar(null);
     herrAbierta = herrAbierta === h ? null : h;
-    if (herrAbierta !== 'ajustar') editor.moverFoto = false;
+    editor.moverFoto = herrAbierta === 'ajustar';
+    editor.pintar();
     pintarPanel();
   }
 
@@ -1717,19 +1749,33 @@ window.pesoDeFuente = function (nombre) {
     const tipo = L ? 'capa:' + L.id : herrAbierta || '';
     const scroll = tipo === pintarPanel.tipo ? panel.scrollTop : 0; pintarPanel.tipo = tipo;
     panel.innerHTML = '';
+    const soloAyuda = !L && herrAbierta !== 'filtros' && herrAbierta !== 'ajustar';
+    // Cuando no hay nada que editar, el panel se esconde para dejarle más espacio a la foto.
+    panel.classList.toggle('plegado', soloAyuda && !ayudaAbierta);
+    $('zAyuda').classList.toggle('on', soloAyuda && ayudaAbierta);
     if (L) panelCapa(L);
     else if (herrAbierta === 'filtros') panelFiltros();
     else if (herrAbierta === 'ajustar') panelAjustar();
-    else panelAyuda();
+    else if (ayudaAbierta) panelAyuda();
     panel.scrollTop = scroll;
   }
 
+  // La ayuda se muestra sola la primera vez; después se abre con el botón "?".
+  let ayudaAbierta = !localStorage.getItem('ef-ayuda-vista');
+  function cerrarAyuda() { ayudaAbierta = false; try { localStorage.setItem('ef-ayuda-vista', '1'); } catch (e) { /* sin espacio */ } pintarPanel(); }
+  $('zAyuda').addEventListener('click', () => {
+    if (editor.sel) editor.seleccionar(null);
+    if (herrAbierta) { herrAbierta = null; editor.moverFoto = false; ayudaAbierta = true; pintarPanel(); editor.pintar(); return; }
+    if (ayudaAbierta) cerrarAyuda(); else { ayudaAbierta = true; pintarPanel(); }
+  });
   function panelAyuda() {
+    panel.appendChild(cabecera('Cómo se usa', [boton('Cerrar', cerrarAyuda, 'chico prim')]));
     const a = el('div', 'ayuda');
     const p = (b, t) => { const x = el('p'); x.style.margin = '0'; x.append(el('b', null, b), document.createTextNode(' ' + t)); a.appendChild(x); };
     p('Toca', 'un texto o sticker para cambiarlo. Arrástralo con un dedo para moverlo.');
     p('Con dos dedos', 'lo agrandas, lo achicas y lo giras. Si no hay nada tocado, haces zoom a la foto.');
     p('Toca dos veces', 'un texto para cambiar lo que dice.');
+    p('El botón ?', 'de arriba vuelve a mostrar esta ayuda.');
     panel.appendChild(a);
   }
 
@@ -1767,9 +1813,10 @@ window.pesoDeFuente = function (nombre) {
 
   function actualizarValores() {
     barraEstado();
+    const pon = (k, v, s) => { const r = panel.querySelector(`input[data-k="${k}"]`), o = panel.querySelector(`output[data-k="${k}"]`); if (r) r.value = v; if (o) o.textContent = Math.round(v) + s; };
+    if (herrAbierta === 'ajustar') pon('acercar', Math.round(editor.acercamiento() * 100), '%');
     const L = editor.sel; if (!L) return;
     const tam = L.tipo === 'imagen' ? (L.escala || 1) * 100 * Math.max(L.w, L.h) / base() : (L.escala || 1) * 100;
-    const pon = (k, v, s) => { const r = panel.querySelector(`input[data-k="${k}"]`), o = panel.querySelector(`output[data-k="${k}"]`); if (r) r.value = v; if (o) o.textContent = Math.round(v) + s; };
     pon('tam', Math.round(tam), '%');
     let g = Math.round((L.rot || 0) * 180 / Math.PI); g = ((g + 180) % 360 + 360) % 360 - 180; pon('rot', g, '°');
   }
@@ -1806,11 +1853,11 @@ window.pesoDeFuente = function (nombre) {
     const d = editor.doc;
     panel.appendChild(cabecera('Ajustar la foto', [boton('Listo', () => { herrAbierta = null; editor.moverFoto = false; pintarPanel(); editor.pintar(); }, 'chico prim')]));
     const c = el('div', 'pcuerpo');
-    c.appendChild(grupo('Tamaño de la foto', chips(FORMATOS, d.formato || 'orig', v => { editor.formato(v); if (v === 'orig') editor.moverFoto = false; pintarPanel(); })));
-    if ((d.formato || 'orig') !== 'orig') {
-      const b = boton(editor.moverFoto ? 'Listo, ya quedó' : 'Mover la foto dentro del recorte', () => { editor.moverFoto = !editor.moverFoto; editor.seleccionar(null); pintarPanel(); editor.pintar(); }, editor.moverFoto ? 'prim' : '');
-      c.appendChild(grupo('Acomodo', b, el('p', 'nota', editor.moverFoto ? 'Arrastra la foto con el dedo hasta que quede como te gusta.' : 'Si se cortó algo importante, toca aquí y arrastra la foto.')));
-    }
+    editor.moverFoto = true;
+    c.appendChild(el('p', 'nota ayuda', 'Arrastra la foto con un dedo para moverla. Junta o separa dos dedos para alejarla o acercarla.'));
+    c.appendChild(grupo('Tamaño de la foto', chips(FORMATOS, d.formato || 'orig', v => { editor.formato(v); editor.moverFoto = true; pintarPanel(); })));
+    c.appendChild(rango('Acercar', 100, 600, Math.round(editor.acercamiento() * 100), v => editor.acercarFoto(v / 100), '%', 'acercar'));
+    c.appendChild(boton('Centrar la foto otra vez', () => { const M = editor.recorteMax(); editor.fijarRecorte(M); editor.cambio(); editor.ajustar(); pintarPanel(); }, 'chico'));
     c.appendChild(grupo('Marco', chips(MARCOS, d.marco || 'ninguno', v => { d.marco = v; d.marcoAuto = false; editor.cambio(); editor.ajustar(); pintarPanel(); })));
     if (d.marco && d.marco !== 'ninguno') c.appendChild(grupo('Color del marco', colores(d.marcoColor, (v, vivo) => { d.marcoColor = v; editor.pintar(); if (!vivo) { editor.cambio(); pintarPanel(); } })));
     panel.appendChild(c);
