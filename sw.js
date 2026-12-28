@@ -1,6 +1,6 @@
 // Service worker del Editor de fotos.
 // Siempre pide la versión más nueva a internet; la copia guardada solo se usa sin conexión.
-const CACHE = "editor-fotos-v1";
+const CACHE = "editor-fotos-v2";
 const BASICOS = ["./", "./index.html", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png"];
 
 self.addEventListener("install", (e) => {
