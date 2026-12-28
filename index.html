@@ -253,6 +253,8 @@ dialog.alta[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
     <h2 id="aTitCuentas" hidden>Cuentas</h2>
     <p class="nota" id="aNota"></p>
     <div class="cuentas" id="aCuentas"></div>
+    <h2>Versión</h2>
+    <p class="nota" id="aVersion"></p>
   </main>
 </section>
 
@@ -1531,8 +1533,11 @@ window.pesoDeFuente = function (nombre) {
       abrir(d); setTimeout(() => i.focus(), 50);
     });
   }
+  // Súbela con cada publicación (y también CACHE en sw.js) para saber qué versión tiene el teléfono.
+  const VERSION_APP = { num: '1.6', fecha: '28 de diciembre de 2026' };
   async function abrirAjustes() {
     vista('vAjustes');
+    $('aVersion').textContent = `Versión ${VERSION_APP.num} · ${VERSION_APP.fecha}`;
     $('aYo').textContent = 'Cargando…'; $('aCuentas').textContent = ''; $('aNota').textContent = ''; $('aTitCuentas').hidden = true;
     try { miCuenta = await almacen.cuentas('yo'); }
     catch (e) { $('aYo').textContent = errorBonito(e); return; }
