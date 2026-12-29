@@ -817,6 +817,12 @@ window.pesoDeFuente = function (nombre) {
     bngrano: { nombre: 'Blanco y negro con grano', f: [['grayscale', 1], ['contrast', 1.3], ['brightness', .95]], grano: .26, vineta: .45 },
     pelicula: { nombre: 'Película vintage', f: [['contrast', 1.08], ['saturate', .85], ['sepia', .15]], tinte: ['rgba(30,90,80,.18)', 'soft-light'], desvanecer: .1, grano: .1, vineta: .4, fuga: ['rgba(255,140,40,.4)', null] },
     daguerrotipo: { nombre: 'Foto de la abuela', f: [['grayscale', 1], ['sepia', .5], ['contrast', 1.2], ['brightness', .9]], desvanecer: .1, grano: .15, vineta: .7 },
+    cincuentas: { nombre: 'Años 50', f: [['saturate', 1.35], ['contrast', 1.18], ['sepia', .1], ['brightness', 1.02]], tinte: ['rgba(255,80,50,.1)', 'overlay'], grano: .05, vineta: .3 },
+    noventas: { nombre: 'Años 90', f: [['brightness', 1.1], ['contrast', 1.22], ['saturate', 1.2]], tinte: ['rgba(255,236,170,.14)', 'screen'], grano: .12, vineta: .55, desvanecer: .03 },
+    lomo: { nombre: 'Lomo', f: [['saturate', 1.55], ['contrast', 1.32], ['brightness', 1.02]], tinte: ['rgba(255,190,0,.1)', 'overlay'], vineta: .95, grano: .06 },
+    cruzado: { nombre: 'Revelado cruzado', f: [['hue-rotate', -15], ['saturate', 1.4], ['contrast', 1.15], ['brightness', 1.04]], tinte: ['rgba(210,255,110,.2)', 'overlay'], desvanecer: .05, grano: .05 },
+    cianotipo: { nombre: 'Cianotipo', f: [['grayscale', 1], ['contrast', 1.15], ['brightness', 1.05]], tinte: ['rgba(25,80,190,.62)', 'color'], desvanecer: .08, grano: .08, vineta: .35 },
+    postal: { nombre: 'Postal antigua', f: [['sepia', .45], ['saturate', .7], ['contrast', .88], ['brightness', 1.06]], tinte: ['rgba(255,228,185,.28)', 'multiply'], desvanecer: .22, grano: .08, vineta: .35 },
     cromo: { nombre: 'Colores de revista', f: [['saturate', 1.35], ['contrast', 1.2], ['sepia', .1]], tinte: ['rgba(255,220,120,.12)', 'overlay'], grano: .04, vineta: .2 }
   };
 
@@ -1534,7 +1540,7 @@ window.pesoDeFuente = function (nombre) {
     });
   }
   // Súbela con cada publicación (y también CACHE en sw.js) para saber qué versión tiene el teléfono.
-  const VERSION_APP = { num: '1.6', fecha: '28 de diciembre de 2026' };
+  const VERSION_APP = { num: '1.7', fecha: '28 de diciembre de 2026' };
   async function abrirAjustes() {
     vista('vAjustes');
     $('aVersion').textContent = `Versión ${VERSION_APP.num} · ${VERSION_APP.fecha}`;
@@ -1786,11 +1792,12 @@ window.pesoDeFuente = function (nombre) {
   // ---- stickers ----
   const CATS_ST = [['Navidad', 'Navidad', 'Navidad'], ['San Valentín', 'San Valentín', 'Amor'], ['Halloween', 'Halloween', 'Halloween'], ['Fiesta', 'Fiesta', 'Más'], ['TikTok', null, 'TikTok']];
   function abrirStickers() {
-    const cats = $('sCats'); cats.innerHTML = '';
+    const cats = $('sCats'), xS = cats.scrollLeft; cats.innerHTML = '';
     for (const [n] of CATS_ST) {
       const c = document.createElement('button'); c.className = 'chip' + (n === catSticker ? ' on' : ''); c.textContent = n;
       c.onclick = () => { catSticker = n; abrirStickers(); }; cats.appendChild(c);
     }
+    cats.scrollLeft = xS;
     const [, cat, emo] = CATS_ST.find(x => x[0] === catSticker);
     const l = $('sLista'); l.innerHTML = '';
     if (cat) for (const [id, s] of Object.entries(window.STICKERS)) if (s.cat === cat) {
@@ -1819,11 +1826,12 @@ window.pesoDeFuente = function (nombre) {
   // ---- fuentes ----
   function abrirFuentes(L) {
     if (!catFuente) catFuente = (window.FUENTES.find(c => c.lista.some(([n]) => n === L.fuente)) || window.FUENTES[0]).cat;
-    const cats = $('fCats'); cats.innerHTML = '';
+    const cats = $('fCats'), xF = cats.scrollLeft; cats.innerHTML = '';
     for (const c of window.FUENTES) {
       const b = document.createElement('button'); b.className = 'chip' + (c.cat === catFuente ? ' on' : ''); b.textContent = c.cat;
       b.onclick = () => { catFuente = c.cat; abrirFuentes(L); }; cats.appendChild(b);
     }
+    cats.scrollLeft = xF;
     const cat = window.FUENTES.find(c => c.cat === catFuente);
     const muestra = (L.texto || '').split('\n')[0].slice(0, 26) || cat.muestra;
     const l = $('fLista'); l.innerHTML = '';
@@ -1879,7 +1887,8 @@ window.pesoDeFuente = function (nombre) {
     for (const b of document.querySelectorAll('#herr button')) b.classList.toggle('on', b.dataset.h === herrAbierta && !editor.sel);
     const L = editor.sel;
     const tipo = L ? 'capa:' + L.id : herrAbierta || '';
-    const scroll = tipo === pintarPanel.tipo ? panel.scrollTop : 0; pintarPanel.tipo = tipo;
+    const mismo = tipo === pintarPanel.tipo, scroll = mismo ? panel.scrollTop : 0; pintarPanel.tipo = tipo;
+    const lados = mismo ? recordarLados(panel) : null;
     panel.innerHTML = '';
     const soloAyuda = !L && herrAbierta !== 'filtros' && herrAbierta !== 'ajustar';
     // Cuando no hay nada que editar, el panel se esconde para dejarle más espacio a la foto.
@@ -1890,6 +1899,25 @@ window.pesoDeFuente = function (nombre) {
     else if (herrAbierta === 'ajustar') panelAjustar();
     else if (ayudaAbierta) panelAyuda();
     panel.scrollTop = scroll;
+    if (lados) volverLados(panel, lados);
+  }
+  // Guarda cuánto se deslizó de lado cada tira (por su clase y su orden) y lo vuelve a poner.
+  function recordarLados(raiz) {
+    const r = {}, cuenta = {};
+    for (const e of raiz.querySelectorAll('*')) {
+      if (e.scrollWidth <= e.clientWidth) continue;
+      const k = e.className || e.tagName; cuenta[k] = (cuenta[k] || 0) + 1;
+      if (e.scrollLeft) r[k + '#' + cuenta[k]] = e.scrollLeft;
+    }
+    return r;
+  }
+  function volverLados(raiz, r) {
+    const cuenta = {};
+    for (const e of raiz.querySelectorAll('*')) {
+      if (e.scrollWidth <= e.clientWidth) continue;
+      const k = e.className || e.tagName; cuenta[k] = (cuenta[k] || 0) + 1;
+      const v = r[k + '#' + cuenta[k]]; if (v) e.scrollLeft = v;
+    }
   }
 
   // La ayuda se muestra sola la primera vez; después se abre con el botón "?".
